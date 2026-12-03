@@ -40,7 +40,6 @@ async function startServer() {
       service: 'cloud11-gemini-enterprise-portal',
       webhookConfigured: Boolean(CONSULTATION_WEBHOOK_URL),
       emailConfigured: Boolean(RESEND_API_KEY && CONSULTATION_FROM_EMAIL),
-      recipient: CONSULTATION_RECIPIENT,
     });
   });
 
@@ -157,7 +156,7 @@ async function startServer() {
     res.json({
       delivered: false,
       mode: 'unconfigured',
-      message: `No automated email or CRM webhook transport is configured on this server yet (set CONSULTATION_WEBHOOK_URL to enable automatic dispatch). No message was sent automatically—use the pre-filled email draft to ${CONSULTATION_RECIPIENT} or download your brief below.`,
+      message: `No automated email or CRM webhook transport is configured on this server yet (set RESEND_API_KEY and CONSULTATION_FROM_EMAIL to enable automatic email dispatch). No message was sent automatically—use the pre-filled email draft to ${CONSULTATION_RECIPIENT} or download your brief below.`,
       mailtoUrl,
       briefText,
     });
