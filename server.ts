@@ -10,10 +10,12 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 8080);
 const CONSULTATION_RECIPIENT =
-  process.env.CONSULTATION_RECIPIENT_EMAIL || 'sales@cloud-11.com';
+  process.env.CONSULTATION_RECIPIENT_EMAIL || 'a.barakat@cloud-11.com';
 const CONSULTATION_WEBHOOK_URL = process.env.CONSULTATION_WEBHOOK_URL || '';
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const CONSULTATION_FROM_EMAIL = process.env.CONSULTATION_FROM_EMAIL || '';
 
 interface ConsultationPayload {
   fullName?: string;
@@ -37,6 +39,8 @@ async function startServer() {
       status: 'ok',
       service: 'cloud11-gemini-enterprise-portal',
       webhookConfigured: Boolean(CONSULTATION_WEBHOOK_URL),
+      emailConfigured: Boolean(RESEND_API_KEY && CONSULTATION_FROM_EMAIL),
+      recipient: CONSULTATION_RECIPIENT,
     });
   });
 
@@ -81,6 +85,41 @@ async function startServer() {
       `Objectives: ${structuredRecord.objectives || 'N/A'}`,
       `Additional Requirements: ${structuredRecord.requirements || 'N/A'}`,
     ].join('\n');
+
+    if (RESEND_API_KEY && CONSULTATION_FROM_EMAIL) {
+      try {
+        const emailRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: CONSULTATION_FROM_EMAIL,
+            to: [CONSULTATION_RECIPIENT],
+            reply_to: businessEmail,
+            subject: `Gemini Enterprise Proposal Request — ${company}`,
+            text: briefText,
+          }),
+        });
+        if (!emailRes.ok) {
+          const providerError = await emailRes.text();
+          throw new Error(`Email provider responded with ${emailRes.status}: ${providerError}`);
+        }
+        res.json({
+          delivered: true,
+          mode: 'email',
+          message: `Your proposal request was successfully emailed to ${CONSULTATION_RECIPIENT}.`,
+        });
+        return;
+      } catch (err) {
+        console.error('Consultation email delivery error:', err);
+        res.status(502).json({
+          error: 'Email delivery failed. Please try again later or contact Cloud 11 directly.',
+        });
+        return;
+      }
+    }
 
     if (CONSULTATION_WEBHOOK_URL) {
       try {
