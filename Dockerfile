@@ -1,17 +1,26 @@
 FROM node:22-slim AS builder
+
 WORKDIR /app
+
 COPY package*.json ./
-RUN npm ci
+RUN npm install --legacy-peer-deps
+
 COPY . .
 RUN npm run build
 
 FROM node:22-slim AS runner
+
 WORKDIR /app
+
 ENV NODE_ENV=production
-ENV PORT=3000
+ENV PORT=8080
+
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm install --omit=dev --legacy-peer-deps
+
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server.ts ./server.ts
-EXPOSE 3000
+
+EXPOSE 8080
+
 CMD ["npm", "run", "start"]
