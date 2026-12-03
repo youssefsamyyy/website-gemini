@@ -43,6 +43,56 @@ async function startServer() {
     });
   });
 
+  app.post('/api/proposal', async (req: Request, res: Response) => {
+    const proposalText = String(req.body?.proposalText || '').trim();
+    const customerName = String(req.body?.customerName || '').trim() || 'Enterprise Customer';
+    const contactName = String(req.body?.contactName || '').trim();
+
+    if (!proposalText || proposalText.length > 100000) {
+      res.status(400).json({ error: 'A valid proposal summary is required.' });
+      return;
+    }
+
+    const subject = `Cloud 11 Gemini Enterprise Proposal — ${customerName}`;
+    if (RESEND_API_KEY && CONSULTATION_FROM_EMAIL) {
+      try {
+        const emailRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: CONSULTATION_FROM_EMAIL,
+            to: [CONSULTATION_RECIPIENT],
+            subject,
+            text: [`Customer: ${customerName}`, `Contact: ${contactName || 'N/A'}`, '', proposalText].join('\\n'),
+          }),
+        });
+        if (!emailRes.ok) {
+          const providerError = await emailRes.text();
+          throw new Error(`Email provider responded with ${emailRes.status}: ${providerError}`);
+        }
+        res.json({
+          delivered: true,
+          message: `Proposal successfully emailed to ${CONSULTATION_RECIPIENT}.`,
+        });
+        return;
+      } catch (err) {
+        console.error('Proposal email delivery error:', err);
+        res.status(502).json({ error: 'Proposal email delivery failed. Please retry.' });
+        return;
+      }
+    }
+
+    const mailBody = encodeURIComponent([`Customer: ${customerName}`, `Contact: ${contactName || 'N/A'}`, '', proposalText].join('\\n'));
+    res.json({
+      delivered: false,
+      message: 'Automatic email is not configured yet. Open the pre-filled email to send this proposal manually.',
+      mailtoUrl: `mailto:${CONSULTATION_RECIPIENT}?subject=${encodeURIComponent(subject)}&body=${mailBody}`,
+    });
+  });
+
   app.post('/api/consultation', async (req: Request, res: Response) => {
     const body = (req.body || {}) as ConsultationPayload;
     const fullName = String(body.fullName || '').trim();
