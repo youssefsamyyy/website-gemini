@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { EditionId, PRICING_CONFIG, ProposalState } from './config/pricingConfig';
 import {
   buildProposalSummaryText,
@@ -16,6 +16,7 @@ import { ResourcesSection } from './components/ResourcesSection';
 import { ContactSection } from './components/ContactSection';
 import { ProposalSummaryModal } from './components/ProposalSummaryModal';
 import { Footer } from './components/Footer';
+import { CanvasBackground } from './components/CanvasBackground';
 
 const INITIAL_PROPOSAL_STATE: ProposalState = {
   customerName: '',
@@ -50,40 +51,9 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [proposalOpen, setProposalOpen] = useState<boolean>(false);
 
-  // Scrollspy for active navigation indicator
-  useEffect(() => {
-    const ids = NAV_ITEMS.map((item) => item.id);
-    const elements = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => Boolean(el));
-
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length > 0 && visible[0].target.id) {
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      {
-        rootMargin: '-20% 0px -65% 0px',
-        threshold: [0.05, 0.25, 0.5],
-      }
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
   const scrollToSection = (id: string) => {
     setActiveSection(id);
-    const target = document.getElementById(id);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const pricing = useMemo(
@@ -203,105 +173,138 @@ export default function App() {
       : 'business';
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="relative min-h-screen overflow-hidden bg-white text-slate-900">
+      <CanvasBackground />
       <Navbar
         activeSection={activeSection}
         onNavigate={scrollToSection}
         onOpenProposal={() => setProposalOpen(true)}
       />
 
-      <main>
-        <HeroSection onNavigate={scrollToSection} />
+      <main className="relative z-10 min-h-[calc(100vh-4rem)]">
+        {activeSection === 'overview' && (
+          <div key="overview" className="page-enter">
+            <HeroSection onNavigate={scrollToSection} />
+          </div>
+        )}
 
-        <EditionsComparison
-          onApplyRecommendedEdition={applyRecommendedEdition}
-          onNavigate={scrollToSection}
-        />
+        {activeSection === 'editions' && (
+          <div key="editions" className="page-enter">
+            <EditionsComparison
+                      onApplyRecommendedEdition={applyRecommendedEdition}
+                      onNavigate={scrollToSection}
+                    />
+          </div>
+        )}
 
-        <FeaturesExplorer />
+        {activeSection === 'features' && (
+          <div key="features" className="page-enter">
+            <FeaturesExplorer />
+          </div>
+        )}
 
-        <PricingCalculator
-          proposal={proposal}
-          pricing={pricing}
-          onUpdateCounts={updateEditionCount}
-          onUpdateBillingCycle={(billingCycle) =>
-            setProposal((prev) => ({
-              ...prev,
-              billingCycle,
-              customRatesUsd: {
-                business: PRICING_CONFIG.editions.business[billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
-                standard: PRICING_CONFIG.editions.standard[billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
-                plus: PRICING_CONFIG.editions.plus[billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
-              },
-            }))
-          }
-          onUpdateRate={(edition, rate) =>
-            setProposal((prev) => ({
-              ...prev,
-              customRatesUsd: { ...prev.customRatesUsd, [edition]: rate },
-            }))
-          }
-          onUpdateDiscount={(discountPercent) =>
-            setProposal((prev) => ({ ...prev, discountPercent }))
-          }
-          onResetRates={() =>
-            setProposal((prev) => ({
-              ...prev,
-              discountPercent: 0,
-              customRatesUsd: {
-                business: PRICING_CONFIG.editions.business[prev.billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
-                standard: PRICING_CONFIG.editions.standard[prev.billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
-                plus: PRICING_CONFIG.editions.plus[prev.billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
-              },
-            }))
-          }
-          onOpenProposal={() => setProposalOpen(true)}
-          onNavigate={scrollToSection}
-        />
+        {activeSection === 'pricing' && (
+          <div key="pricing" className="page-enter">
+            <PricingCalculator
+                      proposal={proposal}
+                      pricing={pricing}
+                      onUpdateCounts={updateEditionCount}
+                      onUpdateBillingCycle={(billingCycle) =>
+                        setProposal((prev) => ({
+                          ...prev,
+                          billingCycle,
+                          customRatesUsd: {
+                            business: PRICING_CONFIG.editions.business[billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
+                            standard: PRICING_CONFIG.editions.standard[billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
+                            plus: PRICING_CONFIG.editions.plus[billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
+                          },
+                        }))
+                      }
+                      onUpdateRate={(edition, rate) =>
+                        setProposal((prev) => ({
+                          ...prev,
+                          customRatesUsd: { ...prev.customRatesUsd, [edition]: rate },
+                        }))
+                      }
+                      onUpdateDiscount={(discountPercent) =>
+                        setProposal((prev) => ({ ...prev, discountPercent }))
+                      }
+                      onResetRates={() =>
+                        setProposal((prev) => ({
+                          ...prev,
+                          discountPercent: 0,
+                          customRatesUsd: {
+                            business: PRICING_CONFIG.editions.business[prev.billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
+                            standard: PRICING_CONFIG.editions.standard[prev.billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
+                            plus: PRICING_CONFIG.editions.plus[prev.billingCycle === 'annual' ? 'annualRateUsd' : 'monthlyRateUsd'],
+                          },
+                        }))
+                      }
+                      onOpenProposal={() => setProposalOpen(true)}
+                      onNavigate={scrollToSection}
+                    />
+          </div>
+        )}
 
-        <AntigravityCalculator
-          proposal={proposal}
-          antigravity={antigravity}
-          onUpdateStandardLicenses={(count) => updateEditionCount('standard', count)}
-          onUpdatePlusLicenses={(count) => updateEditionCount('plus', count)}
-          onUpdateStandardAssigned={(count) =>
-            setProposal((prev) => ({
-              ...prev,
-              antigravityStandardAssigned: Math.min(prev.editionCounts.standard, count),
-            }))
-          }
-          onUpdatePlusAssigned={(count) =>
-            setProposal((prev) => ({
-              ...prev,
-              antigravityPlusAssigned: Math.min(prev.editionCounts.plus, count),
-            }))
-          }
-          onUpdateStandardOverage={(amount) =>
-            setProposal((prev) => ({ ...prev, standardOverageBudgetUsd: amount }))
-          }
-          onUpdatePlusOverage={(amount) =>
-            setProposal((prev) => ({ ...prev, plusOverageBudgetUsd: amount }))
-          }
-          onUpdateConsumptionPercent={(consumptionPercent) =>
-            setProposal((prev) => ({ ...prev, consumptionPercent }))
-          }
-          onLoadReferenceExample={loadReferenceAntigravityExample}
-          onDownloadEstimate={downloadAntigravityEstimate}
-          onOpenProposal={() => setProposalOpen(true)}
-        />
+        {activeSection === 'antigravity' && (
+          <div key="antigravity" className="page-enter">
+            <AntigravityCalculator
+                      proposal={proposal}
+                      antigravity={antigravity}
+                      onUpdateStandardLicenses={(count) => updateEditionCount('standard', count)}
+                      onUpdatePlusLicenses={(count) => updateEditionCount('plus', count)}
+                      onUpdateStandardAssigned={(count) =>
+                        setProposal((prev) => ({
+                          ...prev,
+                          antigravityStandardAssigned: Math.min(prev.editionCounts.standard, count),
+                        }))
+                      }
+                      onUpdatePlusAssigned={(count) =>
+                        setProposal((prev) => ({
+                          ...prev,
+                          antigravityPlusAssigned: Math.min(prev.editionCounts.plus, count),
+                        }))
+                      }
+                      onUpdateStandardOverage={(amount) =>
+                        setProposal((prev) => ({ ...prev, standardOverageBudgetUsd: amount }))
+                      }
+                      onUpdatePlusOverage={(amount) =>
+                        setProposal((prev) => ({ ...prev, plusOverageBudgetUsd: amount }))
+                      }
+                      onUpdateConsumptionPercent={(consumptionPercent) =>
+                        setProposal((prev) => ({ ...prev, consumptionPercent }))
+                      }
+                      onLoadReferenceExample={loadReferenceAntigravityExample}
+                      onDownloadEstimate={downloadAntigravityEstimate}
+                      onOpenProposal={() => setProposalOpen(true)}
+                    />
+          </div>
+        )}
 
-        <WhyCloud11Section
-          selectedServices={proposal.selectedServices}
-          onToggleService={toggleService}
-          onNavigate={scrollToSection}
-        />
+        {activeSection === 'why-cloud11' && (
+          <div key="why-cloud11" className="page-enter">
+            <WhyCloud11Section
+                      selectedServices={proposal.selectedServices}
+                      onToggleService={toggleService}
+                      onNavigate={scrollToSection}
+                    />
+          </div>
+        )}
 
-        <ResourcesSection />
+        {activeSection === 'resources' && (
+          <div key="resources" className="page-enter">
+            <ResourcesSection />
+          </div>
+        )}
 
-        <ContactSection
-          defaultUsers={pricing.totalLicenses}
-          defaultEdition={primaryEdition}
-        />
+        {activeSection === 'contact' && (
+          <div key="contact" className="page-enter">
+            <ContactSection
+                      defaultUsers={pricing.totalLicenses}
+                      defaultEdition={primaryEdition}
+                    />
+          </div>
+        )}
       </main>
 
       <Footer
