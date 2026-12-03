@@ -102,7 +102,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
         status: 'unconfigured',
         message:
           'Backend email transport is not configured. Use the pre-filled email button or download your discovery brief to send directly to Cloud 11.',
-        mailtoUrl: `mailto:sales@cloud-11.com?subject=${subject}&body=${body}`,
+        mailtoUrl: `mailto:a.barakat@cloud-11.com?subject=${subject}&body=${body}`,
       });
     } finally {
       setSubmitting(false);
